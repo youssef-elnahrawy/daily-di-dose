@@ -1,12 +1,16 @@
-"""DI Daily Dose — a self-testing quiz for diagnostic imaging cases.
+"""DI Daily Dose v1.1 — dark-mode self-testing quiz for diagnostic imaging cases.
 
-Run with:  streamlit run app.py
+Changes vs v1.0 (app.py):
+  * whole UI forced to dark mode (easier to inspect radiographs)
+  * Back / Next navigation between a case's slides before the answer is revealed
+  * "Reset today's 5 cases" on the completion screen to replay the same five
+
+Run with:  streamlit run app_v1.1.py
 """
 from __future__ import annotations
 
 import html
 import random
-from datetime import date
 
 import streamlit as st
 
@@ -14,7 +18,7 @@ from core import quiz, store
 from core.zoom import zoom_image
 
 st.set_page_config(
-    page_title="DI Daily Dose",
+    page_title="DI Daily Dose v1.1",
     page_icon="🩻",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -27,7 +31,7 @@ CSS = """
   .tb-row { display: flex; align-items: center; gap: 14px; }
   .tb-title { font-weight: 700; font-size: 1.05rem; letter-spacing: .01em; white-space: nowrap; }
   .tb-progress { flex: 1 1 auto; height: 12px; border-radius: 999px;
-                 background: rgba(128,128,128,.22); overflow: hidden; }
+                 background: rgba(255,255,255,.12); overflow: hidden; }
   .tb-fill { height: 100%; border-radius: 999px;
              background: linear-gradient(90deg, #14b8a6, #6366f1);
              transition: width .5s ease; }
@@ -38,50 +42,93 @@ CSS = """
   .eyebrow { font-size: .74rem; text-transform: uppercase; letter-spacing: .12em;
              opacity: .55; font-weight: 600; }
   .deckline { font-size: 1.05rem; font-weight: 650; margin: .15rem 0 .9rem 0; }
-  .slide-card { border: 1px solid rgba(128,128,128,.28); border-radius: 14px;
-                padding: 1.05rem 1.2rem; background: rgba(128,128,128,.05);
+  .slide-card { border: 1px solid rgba(255,255,255,.13); border-radius: 14px;
+                padding: 1.05rem 1.2rem; background: rgba(255,255,255,.035);
                 margin-bottom: .9rem; }
   .slide-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .12em;
                  opacity: .5; margin-bottom: .45rem; }
   .slide-text { white-space: pre-wrap; line-height: 1.55; font-size: 1.02rem; }
   .answer-card { border-left: 4px solid #14b8a6; }
-  .cmp-panel { border: 1px solid rgba(128,128,128,.28); border-radius: 14px;
-               padding: 1rem 1.15rem; background: rgba(128,128,128,.05); }
+  .cmp-panel { border: 1px solid rgba(255,255,255,.13); border-radius: 14px;
+               padding: 1rem 1.15rem; background: rgba(255,255,255,.035); }
   .score-row { display: flex; align-items: baseline; gap: 12px; }
   .score-big { font-size: 2.1rem; font-weight: 750; font-variant-numeric: tabular-nums; }
   .band { font-weight: 650; font-size: .95rem; }
   .score-sub { font-size: .82rem; opacity: .65; }
-  .pred-block { border-top: 1px solid rgba(128,128,128,.2); margin-top: .8rem;
+  .pred-block { border-top: 1px solid rgba(255,255,255,.10); margin-top: .8rem;
                 padding-top: .7rem; }
   .pred-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em;
                 opacity: .55; font-weight: 600; }
   .pred-text { white-space: pre-wrap; margin-top: .25rem; }
   .pred-meta { font-size: .78rem; opacity: .6; margin-top: .2rem; }
-  mark.hit { background: rgba(20,184,166,.28); color: inherit; padding: 0 2px;
+  mark.hit { background: rgba(20,184,166,.32); color: inherit; padding: 0 2px;
              border-radius: 3px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: .5rem; }
   .chip { font-size: .78rem; padding: 2px 9px; border-radius: 999px;
-          background: rgba(128,128,128,.16); border: 1px solid rgba(128,128,128,.22); }
-  .chip.miss { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.28); }
+          background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); }
+  .chip.miss { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.38); }
   .big-hero { text-align: center; padding: 1.2rem 0 .4rem 0; }
   .big-hero h1 { font-size: 2.1rem; margin: 0 0 .3rem 0; }
   .big-hero p { opacity: .7; margin: 0 auto; max-width: 62ch; }
   .stat-row { display: flex; gap: 12px; margin: 1rem 0; }
-  .stat { flex: 1; border: 1px solid rgba(128,128,128,.25); border-radius: 12px;
-          padding: .7rem .9rem; background: rgba(128,128,128,.05); }
+  .stat { flex: 1; border: 1px solid rgba(255,255,255,.13); border-radius: 12px;
+          padding: .7rem .9rem; background: rgba(255,255,255,.035); }
   .stat .n { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .stat .l { font-size: .74rem; opacity: .6; text-transform: uppercase;
              letter-spacing: .08em; }
+  .warn-box { border: 1px solid rgba(245,158,11,.45); background: rgba(245,158,11,.10);
+              border-radius: 12px; padding: .8rem 1rem; margin: .6rem 0 .2rem 0; }
+  .warn-box b { color: #fbbf24; }
   div.stButton > button { border-radius: 10px; }
 </style>
 """
-st.markdown(CSS, unsafe_allow_html=True)
+
+# Forced dark mode: Streamlit's own colours come from emotion classes, so the
+# stable hooks are data-testid attributes and the button `kind` attribute.
+DARK_CSS = """
+<style>
+  :root { color-scheme: dark; }
+  html, body { background: #0b0f14; }
+  .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+      background-color: #0b0f14 !important; color: #e6edf3 !important; }
+  [data-testid="stHeader"] { background: transparent !important; }
+  [data-testid="stMarkdownContainer"],
+  [data-testid="stMarkdownContainer"] p,
+  [data-testid="stMarkdownContainer"] h1,
+  [data-testid="stMarkdownContainer"] h2,
+  [data-testid="stMarkdownContainer"] h3,
+  [data-testid="stMarkdownContainer"] li { color: #e6edf3 !important; }
+  [data-testid="stCaptionContainer"],
+  [data-testid="stCaptionContainer"] p { color: #93a4b5 !important; opacity: 1 !important; }
+  [data-testid="stWidgetLabel"] label, [data-testid="stWidgetLabel"] p {
+      color: #cfd8e3 !important; }
+  textarea {
+      background-color: #111821 !important; color: #e6edf3 !important;
+      border-color: #263241 !important; caret-color: #e6edf3; }
+  textarea::placeholder { color: #6c7d90 !important; }
+  button[kind^="secondary"] { background-color: #16202b !important; color: #e6edf3 !important;
+      border-color: #2a3a4a !important; }
+  button[kind^="secondary"]:hover { border-color: #14b8a6 !important; color: #ffffff !important; }
+  button[kind^="primary"] { background-color: #0d9488 !important; color: #ffffff !important;
+      border-color: #0d9488 !important; }
+  button[kind^="primary"]:hover { background-color: #0f766e !important; }
+  [data-testid="stForm"] { border-color: #223041 !important; background: transparent !important; }
+  [data-testid="stAlert"] { background-color: #16202b !important; color: #e6edf3 !important;
+      border-color: #2a3a4a !important; }
+  [data-testid="stAlert"] p { color: #e6edf3 !important; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #223041; border-radius: 8px; }
+  ::-webkit-scrollbar-track { background: #0b0f14; }
+</style>
+"""
+st.markdown(CSS + DARK_CSS, unsafe_allow_html=True)
 
 ds = store.dataset()
 ss = st.session_state
 
 for k, v in {"view": "home", "mode": "daily", "case_id": None, "step": 0,
-             "predictions": [], "result": None, "unlimited_seen": []}.items():
+             "predictions": [], "result": None, "unlimited_seen": [],
+             "confirm_reset": False}.items():
     ss.setdefault(k, v)
 
 p = store.load_progress()
@@ -104,11 +151,11 @@ def top_bar() -> None:
     else:
         sub = ""
     if store.storage_mode() == "gist" and store.storage_error():
-        sub += (f' · <span style="color:#b45309">⚠ gist sync failed: '
+        sub += (f' · <span style="color:#f59e0b">⚠ gist sync failed: '
                 f'{html.escape(str(store.storage_error())[:70])}</span>')
     st.markdown(
         f'<div class="topbar"><div class="tb-row">'
-        f'<div class="tb-title">🩻 DI Daily Dose</div>'
+        f'<div class="tb-title">🩻 DI Daily Dose <span style="opacity:.45;font-weight:500">v1.1</span></div>'
         f'<div class="tb-progress"><div class="tb-fill" style="width:{pct:.2f}%"></div></div>'
         f'<div class="tb-count">{done} / {total} cases</div>'
         f'</div><div class="tb-sub">{sub}</div></div>',
@@ -203,9 +250,11 @@ def screen_case() -> None:
 
     head_l, head_r = st.columns([5, 1])
     with head_l:
-        if ss.mode == "daily":
+        if ss.mode == "daily" and ss.case_id in batch["case_ids"]:
             idx = batch["case_ids"].index(ss.case_id) + 1
             eyebrow = f"Case {idx} of {len(batch['case_ids'])}"
+        elif ss.mode == "daily":
+            eyebrow = "Practice case · not counted"
         else:
             eyebrow = "Unlimited practice · not counted"
         st.markdown(f'<div class="eyebrow">{eyebrow}</div>', unsafe_allow_html=True)
@@ -225,12 +274,12 @@ def screen_case() -> None:
 
     imgs = s.get("images") or []
     if len(imgs) == 1:
-        zoom_image(ds.image_path(imgs[0]), max_height=560, width_hint=1020)
+        zoom_image(ds.image_path(imgs[0]), max_height=560, width_hint=1020, dark=True)
     elif len(imgs) > 1:
         cols = st.columns(2)
         for i, rel in enumerate(imgs):
             with cols[i % 2]:
-                zoom_image(ds.image_path(rel), height=380)
+                zoom_image(ds.image_path(rel), height=380, dark=True)
 
     if ss.mode == "unlimited":
         if st.button("↻ Different case", use_container_width=False):
@@ -246,13 +295,31 @@ def screen_case() -> None:
             label_visibility="collapsed",
         )
         st.caption("Write what you think the answer is before moving on — it will be compared "
-                   "with the model answer.")
-        submitted = st.form_submit_button(
-            "Reveal answer →" if last else "Next slide →",
-            type="primary", use_container_width=True,
-        )
+                   "with the model answer. Use Back to revisit a slide first.")
+        if step > 0:
+            col_back, col_next = st.columns([1, 3])
+            with col_back:
+                back = st.form_submit_button("← Back", use_container_width=True)
+            with col_next:
+                nxt = st.form_submit_button(
+                    "Reveal answer →" if last else "Next slide →",
+                    type="primary", use_container_width=True,
+                )
+        else:
+            back = False
+            nxt = st.form_submit_button(
+                "Reveal answer →" if last else "Next slide →",
+                type="primary", use_container_width=True,
+            )
 
-    if submitted:
+    if back:
+        preds = list(ss.predictions) + [""] * (n - len(ss.predictions))
+        preds[step] = pred or ""
+        ss.predictions = preds[:n]
+        ss.step = step - 1
+        st.rerun()
+
+    if nxt:
         preds = list(ss.predictions) + [""] * (n - len(ss.predictions))
         preds[step] = pred or ""
         ss.predictions = preds[:n]
@@ -302,12 +369,12 @@ def screen_answer() -> None:
         st.markdown('<div class="eyebrow" style="margin-top:1rem">Answer images</div>',
                     unsafe_allow_html=True)
         if len(aimgs) == 1:
-            zoom_image(ds.image_path(aimgs[0]), max_height=520, width_hint=1020)
+            zoom_image(ds.image_path(aimgs[0]), max_height=520, width_hint=1020, dark=True)
         else:
             cols = st.columns(2)
             for i, rel in enumerate(aimgs):
                 with cols[i % 2]:
-                    zoom_image(ds.image_path(rel), height=380)
+                    zoom_image(ds.image_path(rel), height=380, dark=True)
 
     st.write("")
     col_a, col_b = st.columns([2, 1])
@@ -363,11 +430,10 @@ def _missed_block(res: dict, case: dict) -> str:
 
 def screen_done() -> None:
     scores = batch.get("scores", {})
-    n = len(batch["case_ids"])
     avg = sum(scores.values()) / len(scores) * 100 if scores else 0
     st.markdown(
         '<div class="big-hero"><h1>🎉 Today\'s five cases complete</h1>'
-        f'<p>Average keyword match {avg:.0f}%. Your progress bar just moved — '
+        f'<p>Average keyword match {avg:.0f}%. '
         f'{len(p["completed"])} of {ds.total()} cases completed.</p></div>',
         unsafe_allow_html=True,
     )
@@ -389,6 +455,31 @@ def screen_done() -> None:
         ss.mode = "unlimited"
         start_case(pick_unlimited_case())
     st.caption("Unlimited cases never touch your progress bar. Come back tomorrow for five new ones.")
+
+    st.write("")
+    # ---- replay today's five
+    if not ss.confirm_reset:
+        if st.button("↻ Reset today's 5 cases", use_container_width=True):
+            ss.confirm_reset = True
+            st.rerun()
+    else:
+        st.markdown(
+            '<div class="warn-box"><b>Reset today\'s five cases?</b><br>'
+            'You will go through the same five cases again. Your overall progress '
+            '(cases completed) is kept — the bar will not move a second time.</div>',
+            unsafe_allow_html=True,
+        )
+        col_yes, col_no = st.columns(2)
+        with col_yes:
+            if st.button("Yes, reset today's five", type="primary", use_container_width=True):
+                store.reset_batch(p)
+                ss.confirm_reset = False
+                ss.view = "home"
+                st.rerun()
+        with col_no:
+            if st.button("Cancel", use_container_width=True):
+                ss.confirm_reset = False
+                st.rerun()
 
 
 # ---------------------------------------------------------------------- router
