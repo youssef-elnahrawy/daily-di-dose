@@ -54,6 +54,7 @@ _TEMPLATE = """
   .stage img {{ width:100%; height:100%; object-fit:contain; transform-origin:center center;
       will-change:transform; user-select:none; -webkit-user-drag:none; pointer-events:none;
       display:block; }}
+{extra_css}
 </style>
 </head>
 <body>
@@ -166,6 +167,15 @@ _TEMPLATE = """
 """
 
 
+_DARK_CSS = """
+  html, body { color: #e6edf3; }
+  .bar button { border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.07);
+      color: #e6edf3; }
+  .bar button:hover { background: rgba(255,255,255,.15); }
+  .stage { border-color: rgba(255,255,255,.14); background: #07090c; }
+"""
+
+
 def zoom_image(
     path: str | Path,
     height: int | None = None,
@@ -173,6 +183,7 @@ def zoom_image(
     max_height: int = 540,
     width_hint: int = 1020,
     min_height: int = 260,
+    dark: bool = False,
 ) -> None:
     """Render a zoomable image inside the Streamlit page.
 
@@ -187,4 +198,4 @@ def zoom_image(
         ratio = h / max(1, w)
         height = int(max(min_height, min(max_height, width_hint * ratio + 36)))
     src = _data_uri(str(p))
-    st.iframe(_TEMPLATE.format(src=src), height=height)
+    st.iframe(_TEMPLATE.format(src=src, extra_css=_DARK_CSS if dark else ""), height=height)

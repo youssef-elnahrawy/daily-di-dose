@@ -14,10 +14,25 @@ daily cases you can unlock unlimited practice.
 
 ```bash
 cd "V1"
-.venv/bin/streamlit run app.py
+.venv/bin/streamlit run app.py          # v1.0 (light)
+.venv/bin/streamlit run app_v1.1.py     # v1.1 (dark, Back/Next, reset)
 ```
 
 Open <http://localhost:8501>. Progress is stored in `data/progress.json`.
+
+## v1.1 (app_v1.1.py)
+
+A separate entry point — `app.py` is untouched. It adds:
+
+- **Dark mode** everywhere (forced in-app, so it does not depend on the theme config)
+- **← Back / Next slide →** buttons on every slide, before the answer is revealed;
+  predictions are kept when you move back and forth
+- **↻ Reset today's 5 cases** on the completion screen (with a confirmation) to
+  replay the same five; progress already earned stays earned and is not counted twice
+
+Deploy it as a second Streamlit Cloud app from the same repo with main file
+`app_v1.1.py` and the same `GIST_TOKEN` / `GIST_ID` secrets. Both apps share the
+same gist, so progress carries over between them.
 
 ## Deploy on Streamlit Community Cloud
 
@@ -56,7 +71,8 @@ top bar.
 ## Layout
 
 ```
-app.py                 Streamlit UI (home, case, answer, done screens)
+app.py                 Streamlit UI v1.0 (light)
+app_v1.1.py            Streamlit UI v1.1 (dark, slide Back/Next, reset today's five)
 core/store.py          dataset loader + progress storage (gist or local file)
 core/quiz.py           keyword scoring, answer highlighting
 core/zoom.py           pan/zoom image viewer (st.iframe)
@@ -66,7 +82,8 @@ assets/web/            web-sized images used by the app (~99 MB)
 tools/build_dataset.py rebuild cases.json from extracted/*/slides.json
 tools/prep_images.py   regenerate assets/web from assets/images
 tools/setup_gist.py    create the progress gist + secrets.toml
-tools/test_flow.py     end-to-end AppTest flow check
+tools/test_flow.py     end-to-end AppTest flow check (v1.0)
+tools/test_flow_v11.py flow check for v1.1 (Back/Next, reset + replay)
 tools/test_gist.py     gist backend check against a mock API
 ```
 

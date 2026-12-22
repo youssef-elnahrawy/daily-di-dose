@@ -256,6 +256,8 @@ def batch_finished(p: dict) -> bool:
 def complete_case_in_batch(p: dict, case_id: str, score: float) -> None:
     """Record a finished case. Credits progress only when the 5-case batch is complete."""
     b = p["batch"]
+    if case_id not in b["case_ids"]:
+        return  # a stray case (e.g. batch was reset in another tab) — don't credit it
     if case_id not in b["done"]:
         b["done"].append(case_id)
     b["scores"][case_id] = round(float(score), 3)
@@ -268,11 +270,34 @@ def complete_case_in_batch(p: dict, case_id: str, score: float) -> None:
     if len(b["done"]) >= len(b["case_ids"]) and not b["finished"]:
         b["finished"] = True
         b["finished_at"] = datetime.now().isoformat(timespec="seconds")
-        for cid in b["case_ids"]:
-            if cid not in p["completed"]:
-                p["completed"].append(cid)
-        p["batches_done"] = p.get("batches_done", 0) + 1
+        # A batch that was already credited once (it was replayed) must not
+        # advance the progress bar a second time.
+        if not b.get("credited"):
+            for cid in b["case_ids"]:
+                if cid not in p["completed"]:
+                    p["completed"].append(cid)
+            p["batches_done"] = p.get("batches_done", 0) + 1
+            b["credited"] = True
     save_progress(p)
+
+
+def reset_batch(p: dict) -> bool:
+    """Clear today's five answers so the same cases can be done again.
+
+    Progress already earned stays earned: the batch keeps ``credited`` so
+    finishing it a second time does not advance the bar again.
+    """
+    b = p.get("batch")
+    if not b or not b.get("case_ids"):
+        return False
+    if b.get("finished") and not b.get("credited"):
+        b["credited"] = True
+    b["done"] = []
+    b["scores"] = {}
+    b["finished"] = False
+    b.pop("finished_at", None)
+    save_progress(p)
+    return True
 
 
 def record_extra(p: dict, case_id: str, score: float) -> None:
