@@ -1,4 +1,4 @@
-# DI Daily Dose — self-testing quiz for diagnostic imaging cases
+# Maria's Daily DI Dose — self-testing quiz for diagnostic imaging cases
 
 A Streamlit app that quizzes you on **five random cases per day** from Maria's
 lecture slide sets. Each case walks through its slides (text + zoomable
@@ -92,7 +92,7 @@ tools/test_gist.py     gist backend check against a mock API
 ```bash
 git init -b main
 git add .
-git commit -m "DI Daily Dose quiz app"
+git commit -m "Maria's Daily DI Dose quiz app"
 git remote add origin git@github.com:<you>/di-daily-dose.git
 git push -u origin main
 ```

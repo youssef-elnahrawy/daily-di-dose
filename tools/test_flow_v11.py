@@ -1,4 +1,4 @@
-"""End-to-end AppTest for app_v1.1.py: back/next slides + reset-and-replay."""
+"""End-to-end AppTest for app.py (v1.1): back/next slides + reset-and-replay."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 ROOT = Path(__file__).resolve().parent.parent
 PROGRESS = ROOT / "data" / "progress.json"
 BACKUP = ROOT / "data" / "progress.v11bak"
-APP = str(ROOT / "app_v1.1.py")
+APP = str(ROOT / "app.py")
 
 
 def run():

@@ -1,11 +1,11 @@
-"""DI Daily Dose v1.1 — dark-mode self-testing quiz for diagnostic imaging cases.
+"""Maria's Daily DI Dose — dark-mode self-testing quiz for diagnostic imaging cases.
 
-Changes vs v1.0 (app.py):
+v1.1 changes:
   * whole UI forced to dark mode (easier to inspect radiographs)
   * Back / Next navigation between a case's slides before the answer is revealed
   * "Reset today's 5 cases" on the completion screen to replay the same five
 
-Run with:  streamlit run app_v1.1.py
+Run with:  streamlit run app.py
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from core import quiz, store
 from core.zoom import zoom_image
 
 st.set_page_config(
-    page_title="DI Daily Dose v1.1",
+    page_title="Maria's Daily DI Dose",
     page_icon="🩻",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -155,7 +155,7 @@ def top_bar() -> None:
                 f'{html.escape(str(store.storage_error())[:70])}</span>')
     st.markdown(
         f'<div class="topbar"><div class="tb-row">'
-        f'<div class="tb-title">🩻 DI Daily Dose <span style="opacity:.45;font-weight:500">v1.1</span></div>'
+        f'<div class="tb-title">🩻 Maria\'s Daily DI Dose</div>'
         f'<div class="tb-progress"><div class="tb-fill" style="width:{pct:.2f}%"></div></div>'
         f'<div class="tb-count">{done} / {total} cases</div>'
         f'</div><div class="tb-sub">{sub}</div></div>',
