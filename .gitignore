@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# build-time only (not needed to run the app)
+extracted/
+assets/images/
+
+# runtime state + local secrets
+data/progress.json
+data/*.tmp
+data/*.testbak
+.streamlit/secrets.toml
+
+# OS
+.DS_Store
+
+# editor/tool symlinks
+.agents/
